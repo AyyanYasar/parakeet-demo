@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>JS Minesweeper</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; flex-direction: column; align-items: center; background: #c6c6c6; }
+        #game-info { margin: 20px; display: flex; gap: 20px; font-weight: bold; font-size: 1.2rem; background: #eee; padding: 10px; border: 3px inset #fff; }
+        #grid { 
+            display: grid; 
+            grid-template-columns: repeat(10, 30px); 
+            grid-template-rows: repeat(10, 30px); 
+            gap: 1px; 
+            background: #7b7b7b; 
+            border: 3px inset #fff;
+        }
+        .cell {
+            width: 30px; height: 30px;
+            background: #bdbdbd;
+            border: 3px outset #fff;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: bold; cursor: pointer; user-select: none;
+        }
+        .cell.revealed { border: 1px solid #7b7b7b; background: #d1d1d1; cursor: default; }
+        .cell.mine { background: red; }
+        .cell.flagged::after { content: "🚩"; font-size: 0.8rem; }
+        .n1 { color: blue; } .n2 { color: green; } .n3 { color: red; } .n4 { color: darkblue; }
+    </style>
+</head>
+<body>
+
+    <h2>Minesweeper</h2>
+    <div id="game-info">
+        <div>Mines: <span id="mine-count">10</span></div>
+        <button onclick="setupGame()">New Game</button>
+    </div>
+    <div id="grid"></div>
+
+    <script>
+        const size = 10;
+        const mineCount = 10;
+        let grid = [];
+        const gridElement = document.getElementById('grid');
+
+        function setupGame() {
+            gridElement.innerHTML = '';
+            grid = [];
+            // Create Logic Grid
+            for (let r = 0; r < size; r++) {
+                grid[r] = [];
+                for (let c = 0; c < size; c++) {
+                    const cell = {
+                        r, c, isMine: false, isRevealed: false, isFlagged: false, neighborCount: 0,
+                        el: document.createElement('div')
+                    };
+                    cell.el.classList.add('cell');
+                    cell.el.addEventListener('click', () => reveal(r, c));
+                    cell.el.addEventListener('contextmenu', (e) => {
+                        e.preventDefault();
+                        toggleFlag(r, c);
+                    });
+                    gridElement.appendChild(cell.el);
+                    grid[r][c] = cell;
+                }
+            }
+
+            // Plant Mines
+            let planted = 0;
+            while (planted < mineCount) {
+                let r = Math.floor(Math.random() * size);
+                let c = Math.floor(Math.random() * size);
+                if (!grid[r][c].isMine) {
+                    grid[r][c].isMine = true;
+                    planted++;
+                }
+            }
+
+            // Calculate Neighbors
+            for (let r = 0; r < size; r++) {
+                for (let c = 0; c < size; c++) {
+                    if (grid[r][c].isMine) continue;
+                    let count = 0;
+                    for (let dr = -1; dr <= 1; dr++) {
+                        for (let dc = -1; dc <= 1; dc++) {
+                            if (grid[r+dr]?.[c+dc]?.isMine) count++;
+                        }
+                    }
+                    grid[r][c].neighborCount = count;
+                }
+            }
+        }
+
+        function toggleFlag(r, c) {
+            const cell = grid[r][c];
+            if (cell.isRevealed) return;
+            cell.isFlagged = !cell.isFlagged;
+            cell.el.classList.toggle('flagged');
+        }
+
+        function reveal(r, c) {
+            const cell = grid[r][c];
+            if (cell.isRevealed || cell.isFlagged) return;
+
+            cell.isRevealed = true;
+            cell.el.classList.add('revealed');
+
+            if (cell.isMine) {
+                alert("Boom! Game Over.");
+                setupGame();
+                return;
+            }
+
+            if (cell.neighborCount > 0) {
+                cell.el.textContent = cell.neighborCount;
+                cell.el.classList.add('n' + cell.neighborCount);
+            } else {
+                // Recursive reveal for empty spaces
+                for (let dr = -1; dr <= 1; dr++) {
+                    for (let dc = -1; dc <= 1; dc++) {
+                        if (grid[r+dr]?.[c+dc]) reveal(r+dr, c+dc);
+                    }
+                }
+            }
+            checkWin();
+        }
+
+        function checkWin() {
+            const win = grid.flat().every(cell => cell.isMine || cell.isRevealed);
+            if (win) alert("You Win!");
+        }
+
+        setupGame();
+    </script>
+</body>
+</html>
